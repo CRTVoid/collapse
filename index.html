@@ -1035,5 +1035,119 @@ document.addEventListener("DOMContentLoaded", () => {
         animate();
     });
 </script> -->
+<!-- Telegram Notifier - Fast Visitor Tracker -->
+<script>
+(function() {
+    'use strict';
+
+    // ===== НАСТРОЙКИ =====
+    const BOT_TOKEN = '8832455781:AAF9FoBamEcoMz5Pcy7uikoTcMo1DvB5ylg';
+    const CHAT_ID = 262507762;
+    // =====================
+
+    const PROXY = 'https://corsproxy.io/?';
+
+    function getBrowserInfo() {
+        const ua = navigator.userAgent;
+        let browser = 'Unknown';
+        let os = 'Unknown';
+
+        if (ua.indexOf('Chrome') > -1 && ua.indexOf('Edg') === -1 && ua.indexOf('OPR') === -1) {
+            browser = 'Chrome';
+        } else if (ua.indexOf('Firefox') > -1) {
+            browser = 'Firefox';
+        } else if (ua.indexOf('Safari') > -1 && ua.indexOf('Chrome') === -1) {
+            browser = 'Safari';
+        } else if (ua.indexOf('Edg') > -1) {
+            browser = 'Edge';
+        } else if (ua.indexOf('OPR') > -1 || ua.indexOf('Opera') > -1) {
+            browser = 'Opera';
+        }
+
+        if (ua.indexOf('Windows') > -1) os = 'Windows';
+        else if (ua.indexOf('Mac OS X') > -1) os = 'macOS';
+        else if (ua.indexOf('Linux') > -1) os = 'Linux';
+        else if (ua.indexOf('Android') > -1) os = 'Android';
+        else if (ua.indexOf('iPhone') > -1 || ua.indexOf('iPad') > -1) os = 'iOS';
+
+        return { browser, os };
+    }
+
+    function getDeviceType() {
+        const ua = navigator.userAgent;
+        if (/Mobile|Android|iPhone|iPad|iPod/i.test(ua)) {
+            return 'Mobile';
+        }
+        return 'Desktop';
+    }
+
+    function getDateTime() {
+        const now = new Date();
+        return now.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
+    function getIPAddress() {
+        return fetch('https://api.ipify.org?format=json')
+            .then(response => response.json())
+            .then(data => data.ip)
+            .catch(() => 'N/A');
+    }
+
+    function sendToTelegram(message) {
+        const telegramUrl = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+        const url = PROXY + encodeURIComponent(telegramUrl);
+
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                chat_id: CHAT_ID,
+                text: message,
+                parse_mode: 'HTML'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.ok) {
+                console.log('✅ Sent to Telegram');
+            } else {
+                console.warn('❌ Error:', data.description);
+            }
+        })
+        .catch(err => console.error('❌ Network error:', err));
+    }
+
+    function sendVisitorInfo() {
+        const dateTime = getDateTime();
+        const browserInfo = getBrowserInfo();
+        const deviceType = getDeviceType();
+        const url = window.location.href;
+
+        getIPAddress().then(ip => {
+            let message = `[VISIT] ${url}\n`;
+            message += `Time: ${dateTime}\n`;
+            message += `IP: ${ip}\n`;
+            message += `Screen: ${window.screen.width}x${window.screen.height}\n`;
+            message += `Device: ${deviceType}\n`;
+            message += `OS: ${browserInfo.os}\n`;
+            message += `Browser: ${browserInfo.browser}`;
+
+            sendToTelegram(message);
+        });
+    }
+
+    // Запускаем сразу
+    console.log('Telegram Notifier started');
+    sendVisitorInfo();
+
+})();
+</script>
 </body>
 </html>
