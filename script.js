@@ -9,131 +9,125 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
  // ============================================================
-// 1. СОЗДАЁМ ЭЛЕМЕНТ ПОДСКАЗКИ (Score Preview)
+// ПРОВЕРКА: устройство с мышью или тач-устройство
 // ============================================================
-const scoreTooltip = document.createElement('div');
-scoreTooltip.id = 'score-tooltip';
-scoreTooltip.style.cssText = `
-  position: fixed;
-  padding: 4px 10px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #fff;
-  font-family: 'Days One', sans-serif;
-  font-size: 20px;
-  border-radius: 30px;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-  backdrop-filter: blur(2px);
-  border: 1px solid rgba(255,255,255,0.15);
-  display: none;
-  white-space: nowrap;
-`;
-document.body.appendChild(scoreTooltip);
-
-// Переменная для таймера скрытия
-let tooltipHideTimeout = null;
-
-// ============================================================
-// 2. ФУНКЦИЯ РАСЧЁТА ОЧКОВ
-// ============================================================
-function calculateScore(groupSize) {
-  if (groupSize < 2) return 0;
-  return groupSize * (groupSize - 1);
+function isTouchDevice() {
+  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 }
 
-// ============================================================
-// 3. ОБНОВЛЯЕМ handleHover — ПОКАЗЫВАЕМ ПОДСКАЗКУ
-// ============================================================
-handleHover = function(e) {
-  const x = +e.target.dataset.x;
-  const y = +e.target.dataset.y;
-  const group = getGroup(x, y);
-  
-  // Очищаем старую подсветку
-  clearHighlights();
-  
-  // Отменяем предыдущий таймер скрытия
-  if (tooltipHideTimeout) {
-    clearTimeout(tooltipHideTimeout);
-    tooltipHideTimeout = null;
+// Если это тач-устройство — просто выходим, ничего не делаем
+if (isTouchDevice()) {
+  console.log('[Score Preview] Отключено на тач-устройствах');
+  // Можно даже ничего не добавлять
+} else {
+  // ============================================================
+  // 1. СОЗДАЁМ ЭЛЕМЕНТ ПОДСКАЗКИ (Score Preview)
+  // ============================================================
+  const scoreTooltip = document.createElement('div');
+  scoreTooltip.id = 'score-tooltip';
+  scoreTooltip.style.cssText = `
+    position: fixed;
+    padding: 4px 10px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-family: 'Days One', sans-serif;
+    font-size: 20px;
+    border-radius: 30px;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    backdrop-filter: blur(2px);
+    border: 1px solid rgba(255,255,255,0.15);
+    display: none;
+    white-space: nowrap;
+  `;
+  document.body.appendChild(scoreTooltip);
+
+  let tooltipHideTimeout = null;
+
+  function calculateScore(groupSize) {
+    if (groupSize < 2) return 0;
+    return groupSize * (groupSize - 1);
   }
-  
-  if (group.length >= 2) {
-    // Подсвечиваем группу
-    group.forEach(p => board[p.y][p.x].div.classList.add("highlight"));
-    
-    // ---- ПОКАЗЫВАЕМ ПОДСКАЗКУ С ОЧКАМИ ----
-    const points = calculateScore(group.length);
-    scoreTooltip.textContent = `+${points}`;
-    scoreTooltip.style.display = 'block';
-    scoreTooltip.style.opacity = '1';
-    
-    // Позиционируем подсказку (чуть ниже-правее курсора)
-    const offsetX = 20;
-    const offsetY = 15;
-    let left = e.clientX + offsetX;
-    let top = e.clientY + offsetY;
-    
-    // Корректировка, чтобы не выходила за экран
-    // Для этого сначала временно показываем, чтобы узнать размеры
-    const tooltipWidth = scoreTooltip.offsetWidth || 80;
-    const tooltipHeight = scoreTooltip.offsetHeight || 40;
-    
-    if (left + tooltipWidth > window.innerWidth - 10) {
-      left = e.clientX - tooltipWidth - 10;
+
+  function hideTooltip() {
+    if (tooltipHideTimeout) {
+      clearTimeout(tooltipHideTimeout);
+      tooltipHideTimeout = null;
     }
-    if (top + tooltipHeight > window.innerHeight - 10) {
-      top = e.clientY - tooltipHeight - 10;
+    tooltipHideTimeout = setTimeout(() => {
+      scoreTooltip.style.opacity = '0';
+      setTimeout(() => {
+        scoreTooltip.style.display = 'none';
+      }, 200);
+      tooltipHideTimeout = null;
+    }, 150);
+  }
+
+  // ============================================================
+  // ПЕРЕОПРЕДЕЛЯЕМ handleHover (только для десктопа)
+  // ============================================================
+  const originalHandleHover = handleHover;
+
+  handleHover = function(e) {
+    const x = +e.target.dataset.x;
+    const y = +e.target.dataset.y;
+    const group = getGroup(x, y);
+    
+    clearHighlights();
+    
+    if (tooltipHideTimeout) {
+      clearTimeout(tooltipHideTimeout);
+      tooltipHideTimeout = null;
     }
     
-    scoreTooltip.style.left = left + 'px';
-    scoreTooltip.style.top = top + 'px';
-    // ---------------------------------------
-    
-  } else {
-    // Скрываем подсказку, если группа < 2
+    if (group.length >= 2) {
+      group.forEach(p => board[p.y][p.x].div.classList.add("highlight"));
+      
+      const points = calculateScore(group.length);
+      scoreTooltip.textContent = `+${points}`;
+      scoreTooltip.style.display = 'block';
+      scoreTooltip.style.opacity = '1';
+      
+      const offsetX = 20;
+      const offsetY = 15;
+      let left = e.clientX + offsetX;
+      let top = e.clientY + offsetY;
+      
+      const tooltipWidth = scoreTooltip.offsetWidth || 80;
+      const tooltipHeight = scoreTooltip.offsetHeight || 40;
+      
+      if (left + tooltipWidth > window.innerWidth - 10) {
+        left = e.clientX - tooltipWidth - 10;
+      }
+      if (top + tooltipHeight > window.innerHeight - 10) {
+        top = e.clientY - tooltipHeight - 10;
+      }
+      
+      scoreTooltip.style.left = left + 'px';
+      scoreTooltip.style.top = top + 'px';
+    } else {
+      hideTooltip();
+    }
+  };
+
+  // ============================================================
+  // ПЕРЕОПРЕДЕЛЯЕМ clearHighlights (только для десктопа)
+  // ============================================================
+  const originalClearHighlights = clearHighlights;
+
+  clearHighlights = function() {
+    document.querySelectorAll(".highlight").forEach(d => d.classList.remove("highlight"));
     hideTooltip();
-  }
-};
+  };
 
-// ============================================================
-// 4. ФУНКЦИЯ СКРЫТИЯ ПОДСКАЗКИ (с задержкой)
-// ============================================================
-function hideTooltip() {
-  // Отменяем предыдущий таймер, если был
-  if (tooltipHideTimeout) {
-    clearTimeout(tooltipHideTimeout);
-    tooltipHideTimeout = null;
-  }
-  
-  // Устанавливаем новый таймер на скрытие
-  tooltipHideTimeout = setTimeout(() => {
-    scoreTooltip.style.opacity = '0';
-    setTimeout(() => {
-      scoreTooltip.style.display = 'none';
-    }, 200);
-    tooltipHideTimeout = null;
-  }, 150); // небольшая задержка, чтобы избежать мерцания
+  // Добавляем обработчик на boardEl
+  boardEl.addEventListener("mouseleave", function() {
+    clearHighlights();
+  });
 }
-
-// ============================================================
-// 5. ОБНОВЛЯЕМ clearHighlights
-// ============================================================
-clearHighlights = function() {
-  document.querySelectorAll(".highlight").forEach(d => d.classList.remove("highlight"));
-  hideTooltip();
-};
-
-// ============================================================
-// 6. ДОПОЛНИТЕЛЬНО: Скрываем подсказку при выходе с доски
-// ============================================================
-// Добавляем обработчик на boardEl
-boardEl.addEventListener("mouseleave", function() {
-  clearHighlights();
-});
   
   // 👇 Добавляем инициализацию SDK
 //  initYandexSDK();
