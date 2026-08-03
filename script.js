@@ -23,6 +23,8 @@ scoreTooltip.style.cssText = `
   border-radius: 30px;
   pointer-events: none;
   z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.1s ease;
   box-shadow: 0 4px 15px rgba(0,0,0,0.3);
   backdrop-filter: blur(2px);
   border: 1px solid rgba(255,255,255,0.15);
@@ -33,20 +35,11 @@ scoreTooltip.style.cssText = `
 document.body.appendChild(scoreTooltip);
 
 // ============================================================
-// 2. ПЕРЕМЕННЫЕ ДЛЯ ИНЕРЦИИ
+// 2. ПЕРЕМЕННЫЕ ДЛЯ ОТСЛЕЖИВАНИЯ СОСТОЯНИЯ
 // ============================================================
-let currentGroup = [];
-let currentGroupPoints = 0;
-let isTooltipActive = false;
-
-// Позиция пузырька (с плавным сглаживанием)
-let tooltipX = 0;
-let tooltipY = 0;
-let targetX = 0;
-let targetY = 0;
-
-// Плавность следования (0.06 = почти мгновенно, но с воздушностью)
-const SMOOTH_FACTOR = 0.06;
+let currentGroup = [];        // текущая группа под курсором
+let currentGroupPoints = 0;   // очки за текущую группу
+let isTooltipActive = false;  // активна ли подсказка
 
 // ============================================================
 // 3. ФУНКЦИЯ РАСЧЁТА ОЧКОВ
@@ -57,43 +50,36 @@ function calculateScore(groupSize) {
 }
 
 // ============================================================
-// 4. АНИМАЦИОННЫЙ ЦИКЛ (для плавного следования)
+// 4. ПОКАЗАТЬ ПОДСКАЗКУ С ПРИВЯЗКОЙ К КУРСОРУ (БЕЗ ПРИВЯЗКИ К КУБАМ)
 // ============================================================
-function animateTooltip() {
+function updateTooltipPosition(event) {
   if (!isTooltipActive || currentGroup.length < 2) {
-    requestAnimationFrame(animateTooltip);
     return;
   }
 
-  // Плавное приближение к целевой позиции
-  const dx = targetX - tooltipX;
-  const dy = targetY - tooltipY;
-  
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  let speed = SMOOTH_FACTOR;
-  
-  // Если далеко — ускоряемся, чтобы не отставать
-  if (distance > 100) {
-    speed = 0.15;
-  } else if (distance > 50) {
-    speed = 0.1;
+  // Смещение от курсора (вправо-вниз)
+  const offsetX = 20;
+  const offsetY = 15;
+  let left = event.clientX + offsetX;
+  let top = event.clientY + offsetY;
+
+  // Проверяем, чтобы подсказка не выходила за экран
+  const tooltipWidth = scoreTooltip.offsetWidth || 80;
+  const tooltipHeight = scoreTooltip.offsetHeight || 40;
+
+  if (left + tooltipWidth > window.innerWidth - 10) {
+    left = event.clientX - tooltipWidth - 10;
   }
-  
-  tooltipX += dx * speed;
-  tooltipY += dy * speed;
+  if (top + tooltipHeight > window.innerHeight - 10) {
+    top = event.clientY - tooltipHeight - 10;
+  }
 
-  // Применяем позицию
-  scoreTooltip.style.left = tooltipX + 'px';
-  scoreTooltip.style.top = tooltipY + 'px';
-
-  requestAnimationFrame(animateTooltip);
+  scoreTooltip.style.left = left + 'px';
+  scoreTooltip.style.top = top + 'px';
 }
 
-// Запускаем анимационный цикл
-animateTooltip();
-
 // ============================================================
-// 5. ПОКАЗАТЬ ПОДСКАЗКУ (МГНОВЕННО)
+// 5. ПОКАЗАТЬ ПОДСКАЗКУ ДЛЯ ГРУППЫ
 // ============================================================
 function showTooltipForGroup(group, event) {
   if (group.length < 2) {
@@ -110,84 +96,35 @@ function showTooltipForGroup(group, event) {
   }
 
   // Обновляем текущую группу
-  const wasInactive = !isTooltipActive || currentGroup.length === 0;
   currentGroup = group;
   isTooltipActive = true;
   
-  // Вычисляем целевую позицию
-  const offsetX = 20;
-  const offsetY = 15;
-  let left = event.clientX + offsetX;
-  let top = event.clientY + offsetY;
-
-  const tooltipWidth = scoreTooltip.offsetWidth || 80;
-  const tooltipHeight = scoreTooltip.offsetHeight || 40;
-
-  if (left + tooltipWidth > window.innerWidth - 10) {
-    left = event.clientX - tooltipWidth - 10;
-  }
-  if (top + tooltipHeight > window.innerHeight - 10) {
-    top = event.clientY - tooltipHeight - 10;
-  }
-
-  targetX = left;
-  targetY = top;
+  // Показываем подсказку
+  scoreTooltip.style.display = 'block';
+  scoreTooltip.style.opacity = '1';
   
-  // Если подсказка была скрыта — показываем мгновенно
-  if (wasInactive || scoreTooltip.style.display === 'none') {
-    // Мгновенно ставим в правильную позицию
-    tooltipX = targetX;
-    tooltipY = targetY;
-    scoreTooltip.style.left = tooltipX + 'px';
-    scoreTooltip.style.top = tooltipY + 'px';
-    scoreTooltip.style.display = 'block';
-  }
+  // Позиционируем относительно курсора
+  updateTooltipPosition(event);
 }
 
 // ============================================================
-// 6. СКРЫТИЕ ПОДСКАЗКИ (МГНОВЕННО)
+// 6. МГНОВЕННОЕ СКРЫТИЕ ПОДСКАЗКИ
 // ============================================================
 function hideTooltipImmediate() {
+  scoreTooltip.style.opacity = '0';
+  scoreTooltip.style.display = 'none';
   isTooltipActive = false;
   currentGroup = [];
   currentGroupPoints = 0;
-  scoreTooltip.style.display = 'none';
 }
 
 // ============================================================
-// 7. ОБНОВЛЕНИЕ ПОЗИЦИИ (без привязки к кубам)
-// ============================================================
-function updateTooltipTarget(event) {
-  if (!isTooltipActive || currentGroup.length < 2) {
-    return;
-  }
-
-  const offsetX = 20;
-  const offsetY = 15;
-  let left = event.clientX + offsetX;
-  let top = event.clientY + offsetY;
-
-  const tooltipWidth = scoreTooltip.offsetWidth || 80;
-  const tooltipHeight = scoreTooltip.offsetHeight || 40;
-
-  if (left + tooltipWidth > window.innerWidth - 10) {
-    left = event.clientX - tooltipWidth - 10;
-  }
-  if (top + tooltipHeight > window.innerHeight - 10) {
-    top = event.clientY - tooltipHeight - 10;
-  }
-
-  targetX = left;
-  targetY = top;
-}
-
-// ============================================================
-// 8. ПРОВЕРКА НА ТАЧ-УСТРОЙСТВО
+// 7. ПРОВЕРКА НА ТАЧ-УСТРОЙСТВО
 // ============================================================
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 // ============================================================
-// 9. ОБНОВЛЯЕМ handleHover
+// 8. ОБНОВЛЯЕМ handleHover — ОПРЕДЕЛЯЕМ ГРУППУ ПРИ ВХОДЕ
 // ============================================================
 if (!isTouchDevice) {
   const originalHandleHover = handleHover;
@@ -198,58 +135,78 @@ if (!isTouchDevice) {
     const y = +e.target.dataset.y;
     const group = getGroup(x, y);
     
+    // Очищаем старую подсветку
     clearHighlights();
     
     if (group.length >= 2) {
+      // Подсвечиваем группу
       group.forEach(p => board[p.y][p.x].div.classList.add("highlight"));
+      
+      // Показываем подсказку (привязываем к курсору)
       showTooltipForGroup(group, e);
     } else {
       hideTooltipImmediate();
     }
   };
 
+  // ============================================================
+  // 9. ОБНОВЛЯЕМ clearHighlights
+  // ============================================================
   clearHighlights = function() {
     document.querySelectorAll(".highlight").forEach(d => d.classList.remove("highlight"));
     hideTooltipImmediate();
   };
 
   // ============================================================
-  // 10. ГЛОБАЛЬНОЕ ОТСЛЕЖИВАНИЕ МЫШИ ДЛЯ ОБНОВЛЕНИЯ ЦЕЛИ
+  // 10. ГЛАВНОЕ: ПЛАВНОЕ СЛЕДОВАНИЕ ЗА КУРСОРОМ (НЕ ЗА КУБАМИ!)
   // ============================================================
+  // Этот обработчик обновляет позицию подсказки при ЛЮБОМ движении мыши
   document.addEventListener("mousemove", function(e) {
     if (isTooltipActive && currentGroup.length >= 2) {
+      // Проверяем, находится ли мышь над доской
       const boardRect = boardEl.getBoundingClientRect();
       const isOverBoard = e.clientX >= boardRect.left && e.clientX <= boardRect.right &&
                           e.clientY >= boardRect.top && e.clientY <= boardRect.bottom;
       
       if (isOverBoard) {
+        // Проверяем, над какой ячейкой мышь
         const elements = document.elementsFromPoint(e.clientX, e.clientY);
         const cellElement = elements.find(el => el.classList && el.classList.contains("cell"));
         
         if (cellElement) {
           const x = +cellElement.dataset.x;
           const y = +cellElement.dataset.y;
+          
+          // Проверяем, принадлежит ли ячейка текущей группе
           const isInGroup = currentGroup.some(p => p.x === x && p.y === y);
           
           if (isInGroup) {
-            updateTooltipTarget(e);
+            // Если ячейка в группе — просто обновляем позицию подсказки
+            updateTooltipPosition(e);
           } else {
+            // Если вышли из группы — пробуем найти новую
             const newGroup = getGroup(x, y);
             if (newGroup.length >= 2) {
+              // Переключились на новую группу
               clearHighlights();
               newGroup.forEach(p => board[p.y][p.x].div.classList.add("highlight"));
               showTooltipForGroup(newGroup, e);
             } else {
+              // Вышли за пределы группы
               clearHighlights();
             }
           }
         }
       } else {
+        // Мышь вне доски — скрываем подсказку
         clearHighlights();
       }
     }
   });
 
+  // ============================================================
+  // 11. СКРЫВАЕМ ПРИ ВЫХОДЕ С ДОСКИ
+  // ============================================================
   boardEl.addEventListener("mouseleave", function() {
     clearHighlights();
   });
