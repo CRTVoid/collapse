@@ -7,6 +7,112 @@ document.addEventListener("DOMContentLoaded", function () {
       document.documentElement.classList.toggle("dark-mode");
     });
   }
+
+  // ============================================================
+// 1. СОЗДАЁМ ЭЛЕМЕНТ ПОДСКАЗКИ (Score Preview)
+// ============================================================
+const scoreTooltip = document.createElement('div');
+scoreTooltip.id = 'score-tooltip';
+scoreTooltip.style.cssText = `
+  position: fixed;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-family: 'Days One', sans-serif;
+  font-size: 20px;
+  border-radius: 30px;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  backdrop-filter: blur(2px);
+  border: 1px solid rgba(255,255,255,0.15);
+  display: none;
+`;
+document.body.appendChild(scoreTooltip);
+
+// ============================================================
+// 2. ФУНКЦИЯ РАСЧЁТА ОЧКОВ (дублируем логику из handleClick)
+// ============================================================
+function calculateScore(groupSize) {
+  if (groupSize < 2) return 0;
+  return groupSize * (groupSize - 1);
+}
+
+// ============================================================
+// 3. ОБНОВЛЯЕМ handleHover — ПОКАЗЫВАЕМ ПОДСКАЗКУ
+// ============================================================
+// ВАЖНО: Замените существующую функцию handleHover на эту.
+// Если вы не хотите её заменять, а добавить логику — просто скопируйте
+// содержимое этой функции в вашу существующую handleHover.
+// ============================================================
+const originalHandleHover = handleHover; // сохраняем, если нужно
+
+handleHover = function(e) {
+  const x = +e.target.dataset.x;
+  const y = +e.target.dataset.y;
+  const group = getGroup(x, y);
+  
+  // Очищаем старую подсветку
+  clearHighlights();
+  
+  if (group.length >= 2) {
+    // Подсвечиваем группу
+    group.forEach(p => board[p.y][p.x].div.classList.add("highlight"));
+    
+    // ---- ПОКАЗЫВАЕМ ПОДСКАЗКУ С ОЧКАМИ ----
+    const points = calculateScore(group.length);
+    scoreTooltip.textContent = `+${points}`;
+    scoreTooltip.style.display = 'block';
+    scoreTooltip.style.opacity = '1';
+    
+    // Позиционируем подсказку (чуть ниже-правее курсора)
+    const offsetX = 20;
+    const offsetY = 15;
+    let left = e.clientX + offsetX;
+    let top = e.clientY + offsetY;
+    
+    // Корректировка, чтобы не выходила за экран
+    const tooltipRect = scoreTooltip.getBoundingClientRect();
+    const tooltipWidth = tooltipRect.width || 80; // примерная ширина
+    const tooltipHeight = tooltipRect.height || 40;
+    
+    if (left + tooltipWidth > window.innerWidth - 10) {
+      left = e.clientX - tooltipWidth - 10;
+    }
+    if (top + tooltipHeight > window.innerHeight - 10) {
+      top = e.clientY - tooltipHeight - 10;
+    }
+    
+    scoreTooltip.style.left = left + 'px';
+    scoreTooltip.style.top = top + 'px';
+    // ---------------------------------------
+    
+  } else {
+    // Скрываем подсказку, если группа < 2
+    scoreTooltip.style.opacity = '0';
+    setTimeout(() => {
+      scoreTooltip.style.display = 'none';
+    }, 200);
+  }
+};
+
+// ============================================================
+// 4. ОБНОВЛЯЕМ clearHighlights — СКРЫВАЕМ ПОДСКАЗКУ ПРИ УХОДЕ
+// ============================================================
+// ВАЖНО: Замените существующую функцию clearHighlights на эту.
+// ============================================================
+const originalClearHighlights = clearHighlights;
+
+clearHighlights = function() {
+  document.querySelectorAll(".highlight").forEach(d => d.classList.remove("highlight"));
+  // Скрываем подсказку
+  scoreTooltip.style.opacity = '0';
+  setTimeout(() => {
+    scoreTooltip.style.display = 'none';
+  }, 200);
+};
   // 👇 Добавляем инициализацию SDK
 //  initYandexSDK();
 });
