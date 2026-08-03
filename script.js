@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // ============================================================
+ // ============================================================
 // 1. СОЗДАЁМ ЭЛЕМЕНТ ПОДСКАЗКИ (Score Preview)
 // ============================================================
 const scoreTooltip = document.createElement('div');
@@ -29,11 +29,15 @@ scoreTooltip.style.cssText = `
   backdrop-filter: blur(2px);
   border: 1px solid rgba(255,255,255,0.15);
   display: none;
+  white-space: nowrap;
 `;
 document.body.appendChild(scoreTooltip);
 
+// Переменная для таймера скрытия
+let tooltipHideTimeout = null;
+
 // ============================================================
-// 2. ФУНКЦИЯ РАСЧЁТА ОЧКОВ (дублируем логику из handleClick)
+// 2. ФУНКЦИЯ РАСЧЁТА ОЧКОВ
 // ============================================================
 function calculateScore(groupSize) {
   if (groupSize < 2) return 0;
@@ -43,12 +47,6 @@ function calculateScore(groupSize) {
 // ============================================================
 // 3. ОБНОВЛЯЕМ handleHover — ПОКАЗЫВАЕМ ПОДСКАЗКУ
 // ============================================================
-// ВАЖНО: Замените существующую функцию handleHover на эту.
-// Если вы не хотите её заменять, а добавить логику — просто скопируйте
-// содержимое этой функции в вашу существующую handleHover.
-// ============================================================
-const originalHandleHover = handleHover; // сохраняем, если нужно
-
 handleHover = function(e) {
   const x = +e.target.dataset.x;
   const y = +e.target.dataset.y;
@@ -56,6 +54,12 @@ handleHover = function(e) {
   
   // Очищаем старую подсветку
   clearHighlights();
+  
+  // Отменяем предыдущий таймер скрытия
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+    tooltipHideTimeout = null;
+  }
   
   if (group.length >= 2) {
     // Подсвечиваем группу
@@ -74,9 +78,9 @@ handleHover = function(e) {
     let top = e.clientY + offsetY;
     
     // Корректировка, чтобы не выходила за экран
-    const tooltipRect = scoreTooltip.getBoundingClientRect();
-    const tooltipWidth = tooltipRect.width || 80; // примерная ширина
-    const tooltipHeight = tooltipRect.height || 40;
+    // Для этого сначала временно показываем, чтобы узнать размеры
+    const tooltipWidth = scoreTooltip.offsetWidth || 80;
+    const tooltipHeight = scoreTooltip.offsetHeight || 40;
     
     if (left + tooltipWidth > window.innerWidth - 10) {
       left = e.clientX - tooltipWidth - 10;
@@ -91,28 +95,46 @@ handleHover = function(e) {
     
   } else {
     // Скрываем подсказку, если группа < 2
-    scoreTooltip.style.opacity = '0';
-    setTimeout(() => {
-      scoreTooltip.style.display = 'none';
-    }, 200);
+    hideTooltip();
   }
 };
 
 // ============================================================
-// 4. ОБНОВЛЯЕМ clearHighlights — СКРЫВАЕМ ПОДСКАЗКУ ПРИ УХОДЕ
+// 4. ФУНКЦИЯ СКРЫТИЯ ПОДСКАЗКИ (с задержкой)
 // ============================================================
-// ВАЖНО: Замените существующую функцию clearHighlights на эту.
-// ============================================================
-const originalClearHighlights = clearHighlights;
+function hideTooltip() {
+  // Отменяем предыдущий таймер, если был
+  if (tooltipHideTimeout) {
+    clearTimeout(tooltipHideTimeout);
+    tooltipHideTimeout = null;
+  }
+  
+  // Устанавливаем новый таймер на скрытие
+  tooltipHideTimeout = setTimeout(() => {
+    scoreTooltip.style.opacity = '0';
+    setTimeout(() => {
+      scoreTooltip.style.display = 'none';
+    }, 200);
+    tooltipHideTimeout = null;
+  }, 150); // небольшая задержка, чтобы избежать мерцания
+}
 
+// ============================================================
+// 5. ОБНОВЛЯЕМ clearHighlights
+// ============================================================
 clearHighlights = function() {
   document.querySelectorAll(".highlight").forEach(d => d.classList.remove("highlight"));
-  // Скрываем подсказку
-  scoreTooltip.style.opacity = '0';
-  setTimeout(() => {
-    scoreTooltip.style.display = 'none';
-  }, 200);
+  hideTooltip();
 };
+
+// ============================================================
+// 6. ДОПОЛНИТЕЛЬНО: Скрываем подсказку при выходе с доски
+// ============================================================
+// Добавляем обработчик на boardEl
+boardEl.addEventListener("mouseleave", function() {
+  clearHighlights();
+});
+  
   // 👇 Добавляем инициализацию SDK
 //  initYandexSDK();
 });
