@@ -47,8 +47,11 @@ let tooltipY = 0;
 let targetX = 0;
 let targetY = 0;
 
-// Плавность следования (0 = мгновенно, 0.1 = очень плавно, 0.2 = средне)
-const SMOOTH_FACTOR = 0.12;
+// Плавность следования (0.08 = лёгкий, воздушный лаг)
+const SMOOTH_FACTOR = 0.08;
+
+// Флаг, что подсказка только что появилась (для мгновенной установки позиции)
+let justShown = false;
 
 // ============================================================
 // 3. ФУНКЦИЯ РАСЧЁТА ОЧКОВ
@@ -63,7 +66,17 @@ function calculateScore(groupSize) {
 // ============================================================
 function animateTooltip() {
   if (!isTooltipActive || currentGroup.length < 2) {
-    // Если подсказка не активна — просто выходим
+    requestAnimationFrame(animateTooltip);
+    return;
+  }
+
+  // Если подсказка только что появилась — мгновенно ставим в целевую позицию
+  if (justShown) {
+    tooltipX = targetX;
+    tooltipY = targetY;
+    justShown = false;
+    scoreTooltip.style.left = tooltipX + 'px';
+    scoreTooltip.style.top = tooltipY + 'px';
     requestAnimationFrame(animateTooltip);
     return;
   }
@@ -72,15 +85,14 @@ function animateTooltip() {
   const dx = targetX - tooltipX;
   const dy = targetY - tooltipY;
   
-  // Чем дальше — тем быстрее (логарифмическое приближение)
   const distance = Math.sqrt(dx * dx + dy * dy);
   let speed = SMOOTH_FACTOR;
   
   // Если далеко — ускоряемся
   if (distance > 100) {
-    speed = 0.25;
+    speed = 0.2;
   } else if (distance > 50) {
-    speed = 0.18;
+    speed = 0.14;
   }
   
   tooltipX += dx * speed;
@@ -114,16 +126,16 @@ function showTooltipForGroup(group, event) {
   }
 
   // Обновляем текущую группу
+  const wasInactive = !isTooltipActive || currentGroup.length === 0;
   currentGroup = group;
   isTooltipActive = true;
   
-  // Устанавливаем целевую позицию (подсказка будет лететь к ней)
+  // Вычисляем целевую позицию
   const offsetX = 20;
   const offsetY = 15;
   let left = event.clientX + offsetX;
   let top = event.clientY + offsetY;
 
-  // Проверяем, чтобы подсказка не выходила за экран
   const tooltipWidth = scoreTooltip.offsetWidth || 80;
   const tooltipHeight = scoreTooltip.offsetHeight || 40;
 
@@ -137,13 +149,29 @@ function showTooltipForGroup(group, event) {
   targetX = left;
   targetY = top;
   
-  // Если подсказка скрыта — показываем с анимацией
+  // Если подсказка была скрыта — показываем и устанавливаем позицию мгновенно
   if (scoreTooltip.style.display === 'none' || scoreTooltip.style.opacity === '0') {
+    // Мгновенно ставим в правильную позицию
+    tooltipX = targetX;
+    tooltipY = targetY;
+    scoreTooltip.style.left = tooltipX + 'px';
+    scoreTooltip.style.top = tooltipY + 'px';
     scoreTooltip.style.display = 'block';
-    // Небольшая задержка перед появлением, чтобы избежать мерцания
+    // Небольшая задержка для плавного появления
     requestAnimationFrame(() => {
       scoreTooltip.style.opacity = '1';
     });
+    justShown = false;
+  } else if (wasInactive) {
+    // Если подсказка была неактивна, но видима (редкий случай)
+    tooltipX = targetX;
+    tooltipY = targetY;
+    scoreTooltip.style.left = tooltipX + 'px';
+    scoreTooltip.style.top = tooltipY + 'px';
+    justShown = false;
+  } else {
+    // Подсказка уже активна — просто обновляем цель
+    justShown = false;
   }
 }
 
@@ -154,9 +182,9 @@ function hideTooltipImmediate() {
   isTooltipActive = false;
   currentGroup = [];
   currentGroupPoints = 0;
+  justShown = false;
   scoreTooltip.style.opacity = '0';
   
-  // Скрываем после завершения анимации затухания
   setTimeout(() => {
     if (!isTooltipActive) {
       scoreTooltip.style.display = 'none';
@@ -242,7 +270,6 @@ if (!isTouchDevice) {
           const isInGroup = currentGroup.some(p => p.x === x && p.y === y);
           
           if (isInGroup) {
-            // Обновляем цель для плавного следования
             updateTooltipTarget(e);
           } else {
             const newGroup = getGroup(x, y);
